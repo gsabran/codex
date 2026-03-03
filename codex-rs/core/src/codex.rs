@@ -446,14 +446,36 @@ impl Codex {
             dynamic_tools
         };
 
-        // TODO (aibrahim): Consolidate config.model and config.model_reasoning_effort into config.collaboration_mode
-        // to avoid extracting these fields separately and constructing CollaborationMode here.
+        // Use config.collaboration_mode if set; otherwise fall back to the legacy
+        // config.model and config.model_reasoning_effort fields.
+        let initial_mode = config
+            .collaboration_mode
+            .as_ref()
+            .and_then(|m| m.mode)
+            .unwrap_or(ModeKind::Default);
+        let initial_model = config
+            .collaboration_mode
+            .as_ref()
+            .and_then(|m| m.settings.as_ref())
+            .and_then(|s| s.model.clone())
+            .unwrap_or_else(|| model.clone());
+        let initial_reasoning_effort = config
+            .collaboration_mode
+            .as_ref()
+            .and_then(|m| m.settings.as_ref())
+            .and_then(|s| s.reasoning_effort)
+            .or(config.model_reasoning_effort);
+        let initial_developer_instructions = config
+            .collaboration_mode
+            .as_ref()
+            .and_then(|m| m.settings.as_ref())
+            .and_then(|s| s.developer_instructions.clone());
         let collaboration_mode = CollaborationMode {
-            mode: ModeKind::Default,
+            mode: initial_mode,
             settings: Settings {
-                model: model.clone(),
-                reasoning_effort: config.model_reasoning_effort,
-                developer_instructions: None,
+                model: initial_model,
+                reasoning_effort: initial_reasoning_effort,
+                developer_instructions: initial_developer_instructions,
             },
         };
         let session_configuration = SessionConfiguration {

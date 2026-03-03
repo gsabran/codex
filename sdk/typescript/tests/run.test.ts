@@ -255,6 +255,114 @@ describe("Codex", () => {
     }
   });
 
+  it("passes collaborationMode plan to exec", async () => {
+    const { url, close } = await startResponsesTestProxy({
+      statusCode: 200,
+      responseBodies: [
+        sse(
+          responseStarted("response_1"),
+          assistantMessage("Plan mode active", "item_1"),
+          responseCompleted("response_1"),
+        ),
+      ],
+    });
+
+    const { args: spawnArgs, restore } = codexExecSpy();
+
+    try {
+      const client = new Codex({ codexPathOverride: codexExecPath, baseUrl: url, apiKey: "test" });
+
+      const thread = client.startThread({
+        collaborationMode: { mode: "plan" },
+      });
+      await thread.run("test plan mode");
+
+      const commandArgs = spawnArgs[0];
+      expect(commandArgs).toBeDefined();
+      expectPair(commandArgs, ["--config", 'collaboration_mode.mode="plan"']);
+    } finally {
+      restore();
+      await close();
+    }
+  });
+
+  it("passes collaborationMode with settings to exec", async () => {
+    const { url, close } = await startResponsesTestProxy({
+      statusCode: 200,
+      responseBodies: [
+        sse(
+          responseStarted("response_1"),
+          assistantMessage("Plan mode with settings", "item_1"),
+          responseCompleted("response_1"),
+        ),
+      ],
+    });
+
+    const { args: spawnArgs, restore } = codexExecSpy();
+
+    try {
+      const client = new Codex({ codexPathOverride: codexExecPath, baseUrl: url, apiKey: "test" });
+
+      const thread = client.startThread({
+        collaborationMode: {
+          mode: "plan",
+          settings: { model: "gpt-5", reasoningEffort: "xhigh" },
+        },
+      });
+      await thread.run("test plan mode with settings");
+
+      const commandArgs = spawnArgs[0];
+      expect(commandArgs).toBeDefined();
+      expectPair(commandArgs, ["--config", 'collaboration_mode.mode="plan"']);
+      expectPair(commandArgs, ["--config", 'collaboration_mode.settings.model="gpt-5"']);
+      expectPair(commandArgs, [
+        "--config",
+        'collaboration_mode.settings.reasoning_effort="xhigh"',
+      ]);
+    } finally {
+      restore();
+      await close();
+    }
+  });
+
+  it("passes collaborationMode with developerInstructions to exec", async () => {
+    const { url, close } = await startResponsesTestProxy({
+      statusCode: 200,
+      responseBodies: [
+        sse(
+          responseStarted("response_1"),
+          assistantMessage("Plan mode with instructions", "item_1"),
+          responseCompleted("response_1"),
+        ),
+      ],
+    });
+
+    const { args: spawnArgs, restore } = codexExecSpy();
+
+    try {
+      const client = new Codex({ codexPathOverride: codexExecPath, baseUrl: url, apiKey: "test" });
+
+      const thread = client.startThread({
+        collaborationMode: {
+          mode: "plan",
+          settings: { developerInstructions: "be concise" },
+        },
+      });
+      await thread.run("test plan mode with instructions");
+
+      const commandArgs = spawnArgs[0];
+      expect(commandArgs).toBeDefined();
+      expectPair(commandArgs, ["--config", 'collaboration_mode.mode="plan"']);
+      expectPair(commandArgs, [
+        "--config",
+        'collaboration_mode.settings.developer_instructions="be concise"',
+      ]);
+    } finally {
+      restore();
+      await close();
+    }
+  });
+
   it("passes networkAccessEnabled to exec", async () => {
     const { url, close } = await startResponsesTestProxy({
       statusCode: 200,

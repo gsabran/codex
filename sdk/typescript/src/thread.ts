@@ -92,6 +92,7 @@ export class Thread {
       webSearchEnabled: options?.webSearchEnabled,
       approvalPolicy: options?.approvalPolicy,
       additionalDirectories: options?.additionalDirectories,
+      collaborationMode: options?.collaborationMode,
     });
     try {
       for await (const item of generator) {

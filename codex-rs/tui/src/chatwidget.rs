@@ -7065,11 +7065,30 @@ impl ChatWidget {
     }
 
     fn initial_collaboration_mask(
-        _config: &Config,
+        config: &Config,
         models_manager: &ModelsManager,
         model_override: Option<&str>,
     ) -> Option<CollaborationModeMask> {
-        let mut mask = collaboration_modes::default_mask(models_manager)?;
+        let initial_mode = config
+            .collaboration_mode
+            .as_ref()
+            .and_then(|m| m.mode)
+            .unwrap_or(ModeKind::Default);
+
+        let mut mask = collaboration_modes::mask_for_kind(models_manager, initial_mode)
+            .or_else(|| collaboration_modes::default_mask(models_manager))?;
+
+        // Apply model from collaboration_mode.settings.model if set.
+        if let Some(model) = config
+            .collaboration_mode
+            .as_ref()
+            .and_then(|m| m.settings.as_ref())
+            .and_then(|s| s.model.clone())
+        {
+            mask.model = Some(model);
+        }
+
+        // CLI/thread-level model override takes precedence over config.
         if let Some(model_override) = model_override {
             mask.model = Some(model_override.to_string());
         }

@@ -9,6 +9,7 @@ pub use codex_protocol::config_types::ModeKind;
 pub use codex_protocol::config_types::Personality;
 pub use codex_protocol::config_types::ServiceTier;
 pub use codex_protocol::config_types::WebSearchMode;
+use codex_protocol::openai_models::ReasoningEffort;
 use codex_utils_absolute_path::AbsolutePathBuf;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
@@ -847,6 +848,52 @@ pub struct ShellEnvironmentPolicyToml {
     pub include_only: Option<Vec<String>>,
 
     pub experimental_use_profile: Option<bool>,
+}
+
+/// Settings for a `collaboration_mode` config entry. All fields are optional
+/// so that partial dotted-path overrides (e.g. `-c collaboration_mode.settings.model=…`)
+/// work without requiring every sibling field to be present.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct CollaborationModeSettingsToml {
+    /// Override the model used for this collaboration mode.
+    /// When unset, falls back to the top-level `model` config field.
+    pub model: Option<String>,
+    /// Reasoning effort for this mode.
+    pub reasoning_effort: Option<ReasoningEffort>,
+    /// Developer instructions injected for this mode.
+    pub developer_instructions: Option<String>,
+}
+
+/// Config-level collaboration mode specification.
+///
+/// Can be set as an inline TOML table or as a TOML section:
+///
+/// ```toml
+/// # Section form
+/// [collaboration_mode]
+/// mode = "plan"
+///
+/// [collaboration_mode.settings]
+/// model = "gpt-5.3-codex"
+/// reasoning_effort = "xhigh"
+/// ```
+///
+/// Or via CLI dotted-path overrides:
+/// ```text
+/// -c collaboration_mode.mode=plan
+/// -c collaboration_mode.settings.model="gpt-5.3-codex"
+/// ```
+///
+/// Or via CLI JSON/inline-table form (mutually exclusive with dotted paths):
+/// ```text
+/// -c 'collaboration_mode={mode="plan",settings={model="gpt-5.3-codex"}}'
+/// ```
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Default, JsonSchema)]
+#[schemars(deny_unknown_fields)]
+pub struct CollaborationModeToml {
+    pub mode: Option<ModeKind>,
+    pub settings: Option<CollaborationModeSettingsToml>,
 }
 
 pub type EnvironmentVariablePattern = WildMatchPattern<'*', '?'>;

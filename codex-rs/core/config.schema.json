@@ -277,6 +277,42 @@
         }
       ]
     },
+    "CollaborationModeSettingsToml": {
+      "additionalProperties": false,
+      "description": "Settings for a `collaboration_mode` config entry. All fields are optional so that partial dotted-path overrides (e.g. `-c collaboration_mode.settings.model=…`) work without requiring every sibling field to be present.",
+      "properties": {
+        "developer_instructions": {
+          "description": "Developer instructions injected for this mode.",
+          "type": "string"
+        },
+        "model": {
+          "description": "Override the model used for this collaboration mode. When unset, falls back to the top-level `model` config field.",
+          "type": "string"
+        },
+        "reasoning_effort": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ReasoningEffort"
+            }
+          ],
+          "description": "Reasoning effort for this mode."
+        }
+      },
+      "type": "object"
+    },
+    "CollaborationModeToml": {
+      "additionalProperties": false,
+      "description": "Config-level collaboration mode specification.\n\nCan be set as an inline TOML table or as a TOML section:\n\n```toml # Section form [collaboration_mode] mode = \"plan\"\n\n[collaboration_mode.settings] model = \"gpt-5.3-codex\" reasoning_effort = \"xhigh\" ```\n\nOr via CLI dotted-path overrides: ```text -c collaboration_mode.mode=plan -c collaboration_mode.settings.model=\"gpt-5.3-codex\" ```\n\nOr via CLI JSON/inline-table form (mutually exclusive with dotted paths): ```text -c 'collaboration_mode={mode=\"plan\",settings={model=\"gpt-5.3-codex\"}}' ```",
+      "properties": {
+        "mode": {
+          "$ref": "#/definitions/ModeKind"
+        },
+        "settings": {
+          "$ref": "#/definitions/CollaborationModeSettingsToml"
+        }
+      },
+      "type": "object"
+    },
     "ConfigProfile": {
       "additionalProperties": false,
       "description": "Collection of common configuration options that a user can define as a unit in `config.toml`.",
@@ -289,6 +325,9 @@
         },
         "chatgpt_base_url": {
           "type": "string"
+        },
+        "collaboration_mode": {
+          "$ref": "#/definitions/CollaborationModeToml"
         },
         "experimental_compact_prompt_file": {
           "$ref": "#/definitions/AbsolutePathBuf"
@@ -671,6 +710,14 @@
         }
       },
       "type": "object"
+    },
+    "ModeKind": {
+      "description": "Initial collaboration mode to use when the TUI starts.",
+      "enum": [
+        "plan",
+        "default"
+      ],
+      "type": "string"
     },
     "ModelAvailabilityNuxConfig": {
       "additionalProperties": {
@@ -1658,6 +1705,14 @@
       ],
       "default": null,
       "description": "Preferred backend for storing CLI auth credentials. file (default): Use a file in the Codex home directory. keyring: Use an OS-specific keyring service. auto: Use the keyring if available, otherwise use a file."
+    },
+    "collaboration_mode": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/CollaborationModeToml"
+        }
+      ],
+      "description": "Initial collaboration mode for the session. Consolidates `model` and `model_reasoning_effort` into a single structured config entry. When set, takes precedence over the top-level `model` and `model_reasoning_effort` fields for session initialization.\n\nSupports both TOML section syntax and CLI dotted-path overrides: `-c collaboration_mode.mode=plan` `-c 'collaboration_mode={mode=\"plan\",settings={model=\"gpt-5\"}}'`"
     },
     "commit_attribution": {
       "description": "Optional commit attribution text for commit message co-author trailers.\n\nSet to an empty string to disable automatic commit attribution.",

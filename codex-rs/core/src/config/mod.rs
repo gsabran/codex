@@ -1,6 +1,7 @@
 use crate::auth::AuthCredentialsStoreMode;
 use crate::config::edit::ConfigEdit;
 use crate::config::edit::ConfigEditsBuilder;
+use crate::config::types::CollaborationModeToml;
 use crate::config::types::AppsConfigToml;
 use crate::config::types::DEFAULT_OTEL_ENVIRONMENT;
 use crate::config::types::History;
@@ -285,7 +286,8 @@ pub struct Config {
     /// Persisted startup availability NUX state for model tooltips.
     pub model_availability_nux: ModelAvailabilityNuxConfig,
 
-    /// Start the TUI in the specified collaboration mode (plan/default).
+    /// Initial collaboration mode for the session (plan or default).
+    pub collaboration_mode: Option<CollaborationModeToml>,
 
     /// Controls whether the TUI uses the terminal's alternate screen buffer.
     ///
@@ -1174,6 +1176,17 @@ pub struct ConfigToml {
 
     pub model_reasoning_effort: Option<ReasoningEffort>,
     pub plan_mode_reasoning_effort: Option<ReasoningEffort>,
+
+    /// Initial collaboration mode for the session. Consolidates `model` and
+    /// `model_reasoning_effort` into a single structured config entry. When
+    /// set, takes precedence over the top-level `model` and
+    /// `model_reasoning_effort` fields for session initialization.
+    ///
+    /// Supports both TOML section syntax and CLI dotted-path overrides:
+    ///   `-c collaboration_mode.mode=plan`
+    ///   `-c 'collaboration_mode={mode="plan",settings={model="gpt-5"}}'`
+    pub collaboration_mode: Option<CollaborationModeToml>,
+
     pub model_reasoning_summary: Option<ReasoningSummary>,
     /// Optional verbosity control for GPT-5 models (Responses API `text.verbosity`).
     pub model_verbosity: Option<Verbosity>,
@@ -2189,6 +2202,9 @@ impl Config {
             plan_mode_reasoning_effort: config_profile
                 .plan_mode_reasoning_effort
                 .or(cfg.plan_mode_reasoning_effort),
+            collaboration_mode: config_profile
+                .collaboration_mode
+                .or(cfg.collaboration_mode),
             model_reasoning_summary: config_profile
                 .model_reasoning_summary
                 .or(cfg.model_reasoning_summary),
@@ -4942,6 +4958,7 @@ model_verbosity = "high"
                 show_raw_agent_reasoning: false,
                 model_reasoning_effort: Some(ReasoningEffort::High),
                 plan_mode_reasoning_effort: None,
+                collaboration_mode: None,
                 model_reasoning_summary: Some(ReasoningSummary::Detailed),
                 model_supports_reasoning_summaries: None,
                 model_catalog: None,
@@ -5072,6 +5089,7 @@ model_verbosity = "high"
             show_raw_agent_reasoning: false,
             model_reasoning_effort: None,
             plan_mode_reasoning_effort: None,
+            collaboration_mode: None,
             model_reasoning_summary: None,
             model_supports_reasoning_summaries: None,
             model_catalog: None,
@@ -5200,6 +5218,7 @@ model_verbosity = "high"
             show_raw_agent_reasoning: false,
             model_reasoning_effort: None,
             plan_mode_reasoning_effort: None,
+            collaboration_mode: None,
             model_reasoning_summary: None,
             model_supports_reasoning_summaries: None,
             model_catalog: None,
@@ -5314,6 +5333,7 @@ model_verbosity = "high"
             show_raw_agent_reasoning: false,
             model_reasoning_effort: Some(ReasoningEffort::High),
             plan_mode_reasoning_effort: None,
+            collaboration_mode: None,
             model_reasoning_summary: Some(ReasoningSummary::Detailed),
             model_supports_reasoning_summaries: None,
             model_catalog: None,
@@ -6254,6 +6274,75 @@ speaker = "Desk Speakers"
             Some("Desk Speakers")
         );
         Ok(())
+    }
+
+    #[test]
+    fn config_toml_deserializes_collaboration_mode_section() {
+        use crate::config::types::CollaborationModeToml;
+        use crate::config::types::CollaborationModeSettingsToml;
+        use codex_protocol::config_types::ModeKind;
+        use codex_protocol::openai_models::ReasoningEffort;
+
+        let toml = r#"
+[collaboration_mode]
+mode = "plan"
+
+[collaboration_mode.settings]
+model = "gpt-5"
+reasoning_effort = "high"
+developer_instructions = "be concise"
+"#;
+        let cfg: ConfigToml = toml::from_str(toml)
+            .expect("TOML deserialization should succeed for collaboration_mode");
+        let cm = cfg
+            .collaboration_mode
+            .expect("collaboration_mode should be set");
+        assert_eq!(cm.mode, Some(ModeKind::Plan));
+        let settings = cm.settings.expect("collaboration_mode.settings should be set");
+        assert_eq!(settings.model.as_deref(), Some("gpt-5"));
+        assert_eq!(settings.reasoning_effort, Some(ReasoningEffort::High));
+        assert_eq!(
+            settings.developer_instructions.as_deref(),
+            Some("be concise")
+        );
+        // Verify round-trip: Default::default() creates an empty struct
+        let empty = CollaborationModeToml::default();
+        assert!(empty.mode.is_none());
+        assert!(empty.settings.is_none());
+        let empty_settings = CollaborationModeSettingsToml::default();
+        assert!(empty_settings.model.is_none());
+    }
+
+    #[test]
+    fn config_toml_deserializes_collaboration_mode_inline_table() {
+        use codex_protocol::config_types::ModeKind;
+
+        let toml = r#"collaboration_mode = {mode = "default"}"#;
+        let cfg: ConfigToml = toml::from_str(toml)
+            .expect("TOML deserialization should succeed for inline collaboration_mode");
+        let cm = cfg
+            .collaboration_mode
+            .expect("collaboration_mode should be set");
+        assert_eq!(cm.mode, Some(ModeKind::Default));
+        assert!(cm.settings.is_none());
+    }
+
+    #[test]
+    fn config_toml_collaboration_mode_mode_only() {
+        use codex_protocol::config_types::ModeKind;
+
+        // Partial spec: only mode, no settings.
+        let toml = r#"
+[collaboration_mode]
+mode = "plan"
+"#;
+        let cfg: ConfigToml = toml::from_str(toml)
+            .expect("TOML deserialization should succeed for collaboration_mode mode-only");
+        let cm = cfg
+            .collaboration_mode
+            .expect("collaboration_mode should be set");
+        assert_eq!(cm.mode, Some(ModeKind::Plan));
+        assert!(cm.settings.is_none());
     }
 }
 

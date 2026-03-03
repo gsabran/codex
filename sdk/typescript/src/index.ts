@@ -36,5 +36,8 @@ export type {
   SandboxMode,
   ModelReasoningEffort,
   WebSearchMode,
+  CollaborationMode,
+  CollaborationModeKind,
+  CollaborationModeSettings,
 } from "./threadOptions";
 export type { TurnOptions } from "./turnOptions";

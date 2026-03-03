@@ -4,7 +4,13 @@ import readline from "node:readline";
 import { createRequire } from "node:module";
 
 import type { CodexConfigObject, CodexConfigValue } from "./codexOptions";
-import { SandboxMode, ModelReasoningEffort, ApprovalMode, WebSearchMode } from "./threadOptions";
+import {
+  SandboxMode,
+  ModelReasoningEffort,
+  ApprovalMode,
+  WebSearchMode,
+  CollaborationMode,
+} from "./threadOptions";
 
 export type CodexExecArgs = {
   input: string;
@@ -37,6 +43,8 @@ export type CodexExecArgs = {
   webSearchEnabled?: boolean;
   // --config approval_policy
   approvalPolicy?: ApprovalMode;
+  // --config collaboration_mode.*
+  collaborationMode?: CollaborationMode;
 };
 
 const INTERNAL_ORIGINATOR_ENV = "CODEX_INTERNAL_ORIGINATOR_OVERRIDE";
@@ -125,6 +133,26 @@ export class CodexExec {
 
     if (args.approvalPolicy) {
       commandArgs.push("--config", `approval_policy="${args.approvalPolicy}"`);
+    }
+
+    if (args.collaborationMode) {
+      const cm = args.collaborationMode;
+      commandArgs.push("--config", `collaboration_mode.mode="${cm.mode}"`);
+      if (cm.settings?.model) {
+        commandArgs.push("--config", `collaboration_mode.settings.model="${cm.settings.model}"`);
+      }
+      if (cm.settings?.reasoningEffort) {
+        commandArgs.push(
+          "--config",
+          `collaboration_mode.settings.reasoning_effort="${cm.settings.reasoningEffort}"`,
+        );
+      }
+      if (cm.settings?.developerInstructions) {
+        commandArgs.push(
+          "--config",
+          `collaboration_mode.settings.developer_instructions="${cm.settings.developerInstructions}"`,
+        );
+      }
     }
 
     if (args.threadId) {
